@@ -2313,10 +2313,10 @@ function demoState() {
 function loadDemo() { S = demoState(); save(true); applyTheme(); rerender(); toast('Data contoh dimuat. Hapus kapan saja dari Data & backup.'); }
 
 /* ============ Challenge 30 hari ============ */
-const CH_DAYS = 30, CH_GATE = 25, CH_SALT = 'urfg-ch1-2026', DAY = 864e5;
+const CH_DAYS = 30, CH_GATE = 25, CH_SALT = 'urfg-ch1-2026', DAY = 864e5, CH_API = 'https://yosrdpnrmemvqesjtwdw.supabase.co/functions/v1/challenge';
 const WEEKS = [['Fondasi', '1–7', 6], ['Bocor', '8–14', 13], ['Perisai', '15–21', 20], ['Tumbuh', '22–30', 29]];
 const fp = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
-const freshCh = (name, org) => ({ on: true, name, org, start: ymd(new Date()), at: Date.now(), base: {}, ev: {}, skip: [], leak: '', nodebt: false, r1: '', r2: '' });
+const freshCh = (name, org) => ({ on: true, did: uid() + uid(), sent: null, name, org, start: ymd(new Date()), at: Date.now(), base: {}, ev: {}, skip: [], leak: '', nodebt: false, r1: '', r2: '' });
 const chMid = () => new Date(S.ch.start + 'T00:00:00').getTime();
 const chDay = (ts) => Math.floor((ts - chMid()) / DAY);
 function chFnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
@@ -2370,6 +2370,19 @@ function chScore() {
   r.total = Math.round((r.k + r.w.reduce((a, b) => a + b, 0) + r.rf) * 10) / 10;
   return r;
 }
+async function chSend() {
+  const c = S.ch; if (!c.did || c.did.length < 8) { c.did = uid() + uid(); save(true); }
+  const sc = chScore(), code = chCode();
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(CH_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'submit', did: c.did, code }), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) return { ok: false, msg: j.error || 'Server menolak (kode ' + r.status + ')' };
+    c.sent = { at: Date.now(), score: sc.total, days: sc.days }; save(true); return { ok: true };
+  } catch (e) { return { ok: false, msg: e.name === 'AbortError' ? 'Koneksi terlalu lama' : 'Tidak ada koneksi internet' }; }
+  finally { clearTimeout(to); }
+}
+const chSentTxt = () => { const s = S.ch && S.ch.sent; if (!s) return 'Belum pernah dikirim.'; const d = new Date(s.at); return `Terakhir terkirim ${d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} dengan skor ${fp(s.score)}.`; };
 function chCode() {
   const sc = chScore(), c = S.ch;
   const p = { v: 1, n: c.name, o: c.org, s: c.start, g: ymd(new Date()), dy: sc.days, st: sc.streak, ot: sc.ontime, k: sc.k, w: sc.w.map((x) => Math.round(x * 10) / 10), rf: sc.rf, t: sc.total, ok: sc.days >= CH_GATE ? 1 : 0, sk: sc.skipN, c: Object.fromEntries(Object.entries(sc.chk).map(([k, v]) => [k, Math.round(v.pts * 10) / 10])), r: [(c.r1 || '').trim().length, (c.r2 || '').trim().length] };
@@ -2409,8 +2422,9 @@ V.challenge = {
       <section class="panel"><div class="panel-h"><div><h2>Konsistensi catat</h2><p class="sub">1 poin per hari yang punya catatan tepat waktu (dicatat di hari kejadian, kemarin masih boleh). Maks 30 poin.</p></div><span class="badge" data-k="mpk"></span></div><div data-k="cons"></div></section></div>
       <div class="ch-grid">${[0, 1, 2, 3].map(wk).join('')}
       <section class="panel ch-card"><div class="panel-h"><div><h2>Refleksi akhir</h2><p class="sub">Tulis dengan jujur, kalimatmu sendiri. Ini juga dibaca juri.</p></div><span class="badge" data-k="mprf"></span></div>${CHK.filter((x) => x.w === 5).map(chkRow).join('')}</section></div>
-      <section class="panel mt"><h2>Kode hasil</h2><p class="sub">Berisi nama, rincian skor, dan tanggal. Tidak ada nominal uangmu di dalamnya. Tempel kode ini di formulir pengumpulan saat challenge selesai. Syarat masuk final: minimal ${CH_GATE} hari tercatat.</p>
-        <div class="row"><button class="btn primary" data-chcode>${ic('copy')}Buat kode hasil</button><span class="spacer"></span><button class="btn danger" data-chquit>${ic('trash')}Keluar dari challenge</button></div></section>`;
+      <section class="panel mt"><h2>Kirim skor ke panitia</h2><p class="sub">Yang terkirim hanya nama, kampus, tanggal, dan rincian skor. Tidak ada nominal uangmu dan tidak ada isi catatan. Kirim ulang kapan saja, skor terbaru menggantikan yang lama. Syarat masuk final: minimal ${CH_GATE} hari tercatat.</p>
+        <p class="note" style="margin:0 0 12px" data-k="sent"></p>
+        <div class="row"><button class="btn primary" data-chsend>${ic('check')}Kirim skor sekarang</button><button class="btn" data-chcode>${ic('copy')}Salin kode (cadangan)</button><span class="spacer"></span><button class="btn danger" data-chquit>${ic('trash')}Keluar dari challenge</button></div></section>`;
   },
   calc() {
     if (!S.ch) return {};
@@ -2421,7 +2435,7 @@ V.challenge = {
     o.cons = `<div class="ch-days">${Array.from({ length: CH_DAYS }, (_, i) => `<i class="ch-d${sc.set.has(i) ? ' on' : ''}${i === today ? ' today' : ''}" title="Hari ke-${i + 1}"></i>`).join('')}</div><div class="kv mt"><div><div class="k">Hari tercatat</div><div class="v">${sc.days}<small> / ${CH_DAYS}</small></div></div><div><div class="k">Streak terpanjang</div><div class="v">${sc.streak}<small> hari</small></div></div></div>`;
     o.mpk = `${fp(sc.k)} / 30`;
     sc.w.forEach((p, i) => { const mx = CHK.filter((x) => x.w === i + 1).reduce((a, x) => a + x.pts, 0); o['mp' + (i + 1)] = `${fp(p)} / ${mx}`; });
-    o.mprf = `${fp(sc.rf)} / 10`;
+    o.mprf = `${fp(sc.rf)} / 10`; o.sent = chSentTxt();
     for (const x of CHK) {
       const s = sc.chk[x.k]; let h;
       if (x.multi) h = `<span class="badge ${s.ok ? 'ok' : ''}">${s.n} / 3 · +${fp(s.pts)}</span>`;
@@ -2444,9 +2458,12 @@ V.challenge = {
       }
       const ok = e.target.closest('[data-skipok]'); if (ok) { const s = S.ch.skip.find((x) => x.id === ok.dataset.skipok); if (!s || Date.now() - s.ts < DAY) { toast('Belum 24 jam'); return; } s.done = Date.now(); save(true); rerender(); toast('Batal beli tercatat. Uangmu aman.'); return; }
       const no = e.target.closest('[data-skipno]'); if (no) { S.ch.skip = S.ch.skip.filter((x) => x.id !== no.dataset.skipno); save(true); rerender(); toast('Tidak apa-apa, yang penting sudah sadar sebelum beli.'); return; }
+      const sb = e.target.closest('[data-chsend]');
+      if (sb) { if (sb.disabled) return; sb.disabled = true; const t0 = sb.innerHTML; sb.textContent = 'Mengirim...';
+        chSend().then((r) => { sb.disabled = false; sb.innerHTML = t0; if (r.ok) { toast('Skor terkirim ke panitia'); rerender(); } else toast('Gagal kirim: ' + r.msg + '. Coba lagi atau salin kode.'); }); return; }
       if (e.target.closest('[data-chcode]')) {
         const code = chCode(), sc = chScore();
-        const m = modal(`<h2>Kode hasil</h2><p>Skor saat ini ${fp(sc.total)} dari 100. Salin kode di bawah dan tempel di formulir pengumpulan. Kamu boleh membuat ulang kapan saja.</p><div class="inp ta"><textarea id="chc" readonly rows="5" style="font:12px/1.4 monospace;word-break:break-all">${code}</textarea></div>
+        const m = modal(`<h2>Kode hasil</h2><p>Skor saat ini ${fp(sc.total)} dari 100. Kode ini cadangan kalau tombol kirim gagal. Kirim ke panitia lewat WhatsApp atau formulir.</p><div class="inp ta"><textarea id="chc" readonly rows="5" style="font:12px/1.4 monospace;word-break:break-all">${code}</textarea></div>
           ${sc.days >= CH_GATE ? '' : `<p class="note" style="margin-top:12px">${ic('alert')}<span>Hari tercatat baru ${sc.days}, syarat final minimal ${CH_GATE}.</span></p>`}
           <div class="acts"><button class="btn" data-close>Tutup</button><button class="btn primary" data-cc>${ic('copy')}Salin kode</button></div>`);
         $('[data-cc]', m.el).onclick = async () => { const t = $('#chc', m.el); try { await navigator.clipboard.writeText(t.value); toast('Kode disalin'); } catch (_) { t.select(); document.execCommand && document.execCommand('copy'); toast('Kode disalin'); } };

@@ -128,11 +128,11 @@ footer{background:var(--vault);color:#93AA9D;padding:38px 0;font-size:14.5px}foo
   <div class="wrap">
     <div class="k">Cara ikut</div>
     <h2>Empat langkah, tanpa akun.</h2>
-    <p class="sub">Semua data tetap di HP kamu. Yang kamu kirim ke panitia hanya kode hasil berisi rincian skor, tanpa nominal uang.</p>
+    <p class="sub">Semua data tetap di HP kamu. Skor dikirim dari app dengan satu tombol. Yang terkirim hanya nama, kampus, dan rincian skor, tanpa nominal uang.</p>
     <div class="steps">
       <div class="st"><b>Buka dan mulai</b><p>Buka app, masuk ke menu Challenge 30 Hari, isi nama dan kampus, lalu tekan mulai. Hitungan 30 hari berjalan sejak saat itu.</p></div>
       <div class="st"><b>Praktik tiap hari</b><p>Catat pengeluaran di hari kejadian, lalu kerjakan satu misi per minggu sesuai materi Money Management.</p></div>
-      <div class="st"><b>Ambil kode hasil</b><p>Di hari ke-30, lengkapi refleksi, buat kode hasil, dan kirim lewat formulir dari panitia.</p></div>
+      <div class="st"><b>Kirim skor</b><p>Di hari ke-30, lengkapi refleksi lalu tekan Kirim skor di menu Challenge. Boleh kirim ulang kapan saja, skor terbaru yang dipakai.</p></div>
       <div class="st"><b>Lolos? Maju ke final</b><p>5 sampai 10 skor tertinggi diverifikasi, menulis laporan, merekam video, dan menjawab pertanyaan juri.</p></div>
     </div>
   </div>
@@ -205,7 +205,7 @@ footer{background:var(--vault);color:#93AA9D;padding:38px 0;font-size:14.5px}foo
   <div class="wrap">
     <div class="k">Pertanyaan</div>
     <h2>Yang sering ditanyakan.</h2>
-    <details><summary>Apakah uangku dikirim ke panitia?</summary><div class="in">Tidak. App ini tidak punya server. Yang kamu kirim hanya kode hasil: nama, kampus, rincian skor, dan tanggal. Nominal tidak ikut.</div></details>
+    <details><summary>Apakah uangku dikirim ke panitia?</summary><div class="in">Tidak. Catatan dan nominalmu tetap di HP. Saat kamu menekan Kirim skor, yang terkirim hanya nama, kampus, tanggal, dan rincian skor. Kalau tidak menekan tombol itu, tidak ada yang terkirim.</div></details>
     <details><summary>Kalau lupa mencatat satu hari?</summary><div class="in">Tidak apa-apa. Syarat final 25 dari 30 hari, jadi ada ruang untuk lupa. Mencatat kemarin masih dihitung tepat waktu.</div></details>
     <details><summary>Boleh pakai catatan yang sudah ada sebelum challenge?</summary><div class="in">Boleh dipakai, tetapi misi yang sudah terisi sebelum kamu menekan mulai tidak dihitung. Kalau mau menang lebih mudah, mulailah dengan app yang masih kosong.</div></details>
     <details><summary>Perlu internet?</summary><div class="in">App bisa dipakai tanpa internet setelah pernah dibuka sekali. Kurs dan harga kripto di Monitor Investasi butuh internet, tetapi itu tidak termasuk misi.</div></details>
@@ -217,7 +217,12 @@ footer{background:var(--vault);color:#93AA9D;padding:38px 0;font-size:14.5px}foo
 <section id="panitia" style="background:#E3E9E1;padding:48px 0">
   <div class="wrap">
     <div class="k">Khusus panitia</div>
-    <h2 style="font-size:clamp(24px,3.2vw,34px)">Cek kode hasil peserta</h2>
+    <h2 style="font-size:clamp(24px,3.2vw,34px)">Daftar peserta</h2>
+    <div class="tool">
+      <div class="cta"><input id="pk" type="password" autocomplete="off" placeholder="Kunci panitia" aria-label="Kunci panitia" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:15px var(--body);background:var(--paper)"><button class="btn ink sm" id="ld">Muat daftar</button><button class="btn sm" id="csv" hidden>Unduh CSV</button></div>
+      <div id="lst" aria-live="polite" style="margin-top:16px;overflow-x:auto"></div>
+    </div>
+    <h2 style="font-size:clamp(22px,2.8vw,28px);margin-top:36px">Cek kode hasil peserta</h2>
     <div class="tool">
       <textarea id="in" placeholder="Tempel kode hasil di sini (diawali UFG1.)" aria-label="Kode hasil"></textarea>
       <div class="cta" style="margin-top:12px"><button class="btn ink sm" id="go">Periksa kode</button></div>
@@ -229,7 +234,30 @@ footer{background:var(--vault);color:#93AA9D;padding:38px 0;font-size:14.5px}foo
 <footer><div class="wrap"><span>Dibuat oleh <a href="https://instagram.com/ur.chillguy" target="_blank" rel="noopener">@ur.chillguy</a></span><span>ur.financialguy adalah alat bantu hitung dan pencatatan, bukan nasihat keuangan profesional.</span></div></footer>
 
 <script>
-const SALT = 'urfg-ch1-2026';
+const SALT = 'urfg-ch1-2026', API = 'https://yosrdpnrmemvqesjtwdw.supabase.co/functions/v1/challenge';
+let ROWS = [];
+function drawList() {
+  const out = document.getElementById('lst');
+  out.innerHTML = `<p><b>${ROWS.length}</b> peserta · <b>${ROWS.filter((r) => r.qualified).length}</b> lolos syarat final. Klik Periksa di baris untuk melihat rincian.</p><table id="lt"><tr><th>#</th><th>Nama</th><th>Kampus</th><th>Skor</th><th>Hari</th><th>Final</th><th>Terakhir kirim</th><th></th></tr>${ROWS.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.org)}</td><td><b>${r.score}</b></td><td>${r.days}/30</td><td class="${r.qualified ? 'ok' : ''}">${r.qualified ? 'lolos' : 'belum'}</td><td>${new Date(r.updated_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><button class="btn sm" data-i="${i}">Periksa</button></td></tr>`).join('')}</table>`;
+  document.getElementById('csv').hidden = !ROWS.length;
+  out.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { document.getElementById('in').value = ROWS[b.dataset.i].code; document.getElementById('go').click(); document.getElementById('out').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+}
+document.getElementById('ld').onclick = async () => {
+  const out = document.getElementById('lst'), key = document.getElementById('pk').value;
+  if (!key) { out.innerHTML = '<p class="bad">Isi kunci panitia dulu.</p>'; return; }
+  out.textContent = 'Memuat...';
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-panitia-key': key }, body: JSON.stringify({ action: 'list' }) });
+    const j = await r.json();
+    if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.error || 'Gagal memuat')}</p>`; return; }
+    ROWS = j.rows; drawList();
+  } catch (e) { out.innerHTML = '<p class="bad">Tidak bisa terhubung ke server.</p>'; }
+};
+document.getElementById('csv').onclick = () => {
+  const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = '\ufeffnama;kampus;skor;hari;streak;lolos_final;kali_kirim;pertama_kirim;terakhir_kirim\n' + ROWS.map((r) => [r.name, r.org, r.score, r.days, r.streak, r.qualified ? 'ya' : 'tidak', r.sent_count, r.first_at, r.updated_at].map(q).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'peserta-challenge.csv'; a.click();
+};
 const LB = { f1: 'Rencana Arus Kas', f2: 'Kekayaan bersih awal', f3: 'Posisi Piramida', b1: 'Tiga batal beli', b2: 'Kebocoran dipotong', p1: 'Dana darurat', p2: 'Cicilan & paylater', t1: 'Satu tujuan', t2: 'Investasi / SIP', t3: 'Tinjau Ringkasan', r1: 'Refleksi 1', r2: 'Refleksi 2' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
