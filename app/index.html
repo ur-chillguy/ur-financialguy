@@ -2401,7 +2401,7 @@ function chStartModal() {
 V.challenge = {
   title: 'Challenge 30 Hari', icon: 'goal', group: 0,
   html() {
-    if (!S.ch) return `<section class="panel vault ch-hero"><h2>Challenge 30 Hari</h2><p>Praktikkan materi Money Management selama sebulan di ur.financialguy: catat harian, rapikan rencana, bangun dana darurat, sampai punya tujuan. Skor maksimal 100 dihitung otomatis. Satu pemenang membawa pulang Rp500.000.</p>
+    if (!S.ch) return `<section class="panel vault ch-hero"><h2>Challenge 30 Hari</h2><p>Praktikkan materi Money Management selama sebulan di ur.financialguy: catat harian, rapikan rencana, bangun dana darurat, sampai punya tujuan. Skor maksimal 100 dihitung otomatis. Get 500K for your first invest-study (belajar investasi), untuk 1 pemenang.</p>
       <div class="row" style="margin-top:16px"><button class="btn primary" data-chstart>${ic('plus')}Mulai challenge</button><a class="btn dark" href="../challenge/">Baca aturan lengkap</a></div></section>`;
     const wk = (i) => { const [nm, rg] = WEEKS[i], items = CHK.filter((x) => x.w === i + 1);
       return `<section class="panel ch-card"><div class="panel-h"><div><h2>Minggu ${i + 1}: ${nm}</h2><p class="sub">Hari ${rg}. Selesai paling lambat di hari ke-${WEEKS[i][2] + 1} dapat poin penuh, setelah itu setengah.</p></div><span class="badge" data-k="mp${i + 1}"></span></div>${items.map(chkRow).join('')}</section>`; };
