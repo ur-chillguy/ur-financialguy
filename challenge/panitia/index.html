@@ -137,7 +137,7 @@ document.getElementById('csv').onclick = () => {
   const csv = '\ufeffnama;kampus;skor;hari;streak;lolos_final;kali_kirim;pertama_kirim;terakhir_kirim\n' + ROWS.map((r) => [r.name, r.org, r.score, r.days, r.streak, r.qualified ? 'ya' : 'tidak', r.sent_count, r.first_at, r.updated_at].map(q).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'peserta-challenge.csv'; a.click();
 };
-const LB = { f1: 'Rencana Arus Kas', f2: 'Kekayaan bersih awal', f3: 'Posisi Piramida', b1: 'Tiga batal beli', b2: 'Kebocoran dipotong', p1: 'Dana darurat', p2: 'Cicilan & paylater', t1: 'Satu tujuan', t2: 'Investasi / SIP', t3: 'Tinjau Ringkasan', r1: 'Refleksi 1', r2: 'Refleksi 2' };
+const LB = { f1: 'Rencana Arus Kas', f2: 'Kekayaan bersih', f3: 'Piramida', f4: 'Dana darurat', f5: 'Cicilan & paylater', f6: 'Target keuangan', f7: 'Target non-keuangan', b1: 'Batal beli', r1: 'Refleksi 1', r2: 'Refleksi 2' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
 function check(code) {
@@ -151,13 +151,13 @@ function check(code) {
 document.getElementById('go').onclick = () => {
   const r = check(document.getElementById('in').value), out = document.getElementById('out');
   if (r.err) { out.innerHTML = `<p class="bad">${esc(r.err)}</p>`; return; }
-  const p = r.p, w = p.w || [];
+  const p = r.p, dd = p.dd || [0, 0];
   out.innerHTML = `<p class="${r.valid ? 'ok' : 'bad'}">${r.valid ? 'Checksum cocok. Kode belum diubah.' : 'Checksum TIDAK cocok. Kode kemungkinan diubah.'}</p>
-  <table><tr><th>Peserta</th><td>${esc(p.n)} · ${esc(p.o)}</td></tr><tr><th>Mulai / kode dibuat</th><td>${esc(p.s)} / ${esc(p.g)}</td></tr>
-  <tr><th>Skor total</th><td><b>${p.t}</b> / 100</td></tr><tr><th>Hari tercatat tepat waktu</th><td>${p.dy} / 30 (streak ${p.st}, ${p.ot} catatan) · syarat final: <b class="${p.ok ? 'ok' : 'bad'}">${p.ok ? 'lolos' : 'belum'}</b></td></tr>
-  <tr><th>Per bagian</th><td>Konsistensi ${p.k}/30 · Fondasi ${w[0]}/15 · Bocor ${w[1]}/15 · Perisai ${w[2]}/15 · Tumbuh ${w[3]}/15 · Refleksi ${p.rf}/10</td></tr>
-  <tr><th>Rincian misi</th><td>${Object.entries(p.c || {}).map(([k, v]) => `${LB[k] || k}: ${v}`).join(' · ')}</td></tr>
-  <tr><th>Panjang refleksi</th><td>${(p.r || []).join(' dan ')} huruf</td></tr></table>`;
+  <table><tr><th>Peserta</th><td>${esc(p.n)} · ${esc(p.o)}</td></tr><tr><th>Periode / kode dibuat</th><td>mulai ${esc(p.s)} / dibuat ${esc(p.g)}</td></tr>
+  <tr><th>Skor total</th><td><b>${p.t}</b> / 100</td></tr><tr><th>Syarat final</th><td>Data awal ${p.sn}/7, hari tercatat ${p.dy}/31 (streak ${p.st}, ${p.ot} catatan) · <b class="${p.ok ? 'ok' : 'bad'}">${p.ok ? 'lolos' : 'belum'}</b></td></tr>
+  <tr><th>Per bagian</th><td>Data awal ${p.su}/20 · Konsistensi ${p.k}/25 · Disiplin anggaran ${p.di}/20 (${dd[0]} dari ${dd[1]} pos sesuai rencana) · Tabung &amp; investasi ${p.tb}/15 · Dana darurat ${p.em}/10 · Batal beli ${p.bb}/6 · Refleksi ${p.rf}/4</td></tr>
+  <tr><th>Rincian poin</th><td>${Object.entries(p.c || {}).map(([k, v]) => `${LB[k] || k}: ${v}`).join(' · ')}</td></tr>
+  <tr><th>Panjang tulisan</th><td>Refleksi ${(p.r || []).join(' dan ')} huruf · target non-keuangan ${p.nf || 0} huruf</td></tr></table>`;
 };
 </script>
 </body>
