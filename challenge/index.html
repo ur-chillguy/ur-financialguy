@@ -214,72 +214,8 @@ footer{background:var(--vault);color:#93AA9D;padding:38px 0;font-size:14.5px}foo
   </div>
 </section>
 
-<section id="panitia" style="background:#E3E9E1;padding:48px 0">
-  <div class="wrap">
-    <div class="k">Khusus panitia</div>
-    <h2 style="font-size:clamp(24px,3.2vw,34px)">Daftar peserta</h2>
-    <div class="tool">
-      <div class="cta"><input id="pk" type="password" autocomplete="off" placeholder="Kunci panitia" aria-label="Kunci panitia" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:15px var(--body);background:var(--paper)"><button class="btn ink sm" id="ld">Muat daftar</button><button class="btn sm" id="csv" hidden>Unduh CSV</button></div>
-      <div id="lst" aria-live="polite" style="margin-top:16px;overflow-x:auto"></div>
-    </div>
-    <h2 style="font-size:clamp(22px,2.8vw,28px);margin-top:36px">Cek kode hasil peserta</h2>
-    <div class="tool">
-      <textarea id="in" placeholder="Tempel kode hasil di sini (diawali UFG1.)" aria-label="Kode hasil"></textarea>
-      <div class="cta" style="margin-top:12px"><button class="btn ink sm" id="go">Periksa kode</button></div>
-      <div id="out" aria-live="polite"></div>
-    </div>
-  </div>
-</section>
 
 <footer><div class="wrap"><span>Dibuat oleh <a href="https://instagram.com/ur.chillguy" target="_blank" rel="noopener">@ur.chillguy</a></span><span>ur.financialguy adalah alat bantu hitung dan pencatatan, bukan nasihat keuangan profesional.</span></div></footer>
 
-<script>
-const SALT = 'urfg-ch1-2026', API = 'https://yosrdpnrmemvqesjtwdw.supabase.co/functions/v1/challenge';
-let ROWS = [];
-function drawList() {
-  const out = document.getElementById('lst');
-  out.innerHTML = `<p><b>${ROWS.length}</b> peserta · <b>${ROWS.filter((r) => r.qualified).length}</b> lolos syarat final. Klik Periksa di baris untuk melihat rincian.</p><table id="lt"><tr><th>#</th><th>Nama</th><th>Kampus</th><th>Skor</th><th>Hari</th><th>Final</th><th>Terakhir kirim</th><th></th></tr>${ROWS.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.org)}</td><td><b>${r.score}</b></td><td>${r.days}/30</td><td class="${r.qualified ? 'ok' : ''}">${r.qualified ? 'lolos' : 'belum'}</td><td>${new Date(r.updated_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><button class="btn sm" data-i="${i}">Periksa</button></td></tr>`).join('')}</table>`;
-  document.getElementById('csv').hidden = !ROWS.length;
-  out.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { document.getElementById('in').value = ROWS[b.dataset.i].code; document.getElementById('go').click(); document.getElementById('out').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
-}
-document.getElementById('ld').onclick = async () => {
-  const out = document.getElementById('lst'), key = document.getElementById('pk').value;
-  if (!key) { out.innerHTML = '<p class="bad">Isi kunci panitia dulu.</p>'; return; }
-  out.textContent = 'Memuat...';
-  try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-panitia-key': key }, body: JSON.stringify({ action: 'list' }) });
-    const j = await r.json();
-    if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.error || 'Gagal memuat')}</p>`; return; }
-    ROWS = j.rows; drawList();
-  } catch (e) { out.innerHTML = '<p class="bad">Tidak bisa terhubung ke server.</p>'; }
-};
-document.getElementById('csv').onclick = () => {
-  const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const csv = '\ufeffnama;kampus;skor;hari;streak;lolos_final;kali_kirim;pertama_kirim;terakhir_kirim\n' + ROWS.map((r) => [r.name, r.org, r.score, r.days, r.streak, r.qualified ? 'ya' : 'tidak', r.sent_count, r.first_at, r.updated_at].map(q).join(';')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'peserta-challenge.csv'; a.click();
-};
-const LB = { f1: 'Rencana Arus Kas', f2: 'Kekayaan bersih awal', f3: 'Posisi Piramida', b1: 'Tiga batal beli', b2: 'Kebocoran dipotong', p1: 'Dana darurat', p2: 'Cicilan & paylater', t1: 'Satu tujuan', t2: 'Investasi / SIP', t3: 'Tinjau Ringkasan', r1: 'Refleksi 1', r2: 'Refleksi 2' };
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
-function check(code) {
-  const parts = code.trim().split('.');
-  if (parts.length !== 3 || parts[0] !== 'UFG1') return { err: 'Format kode tidak dikenali.' };
-  let json; try { json = decodeURIComponent(escape(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { return { err: 'Kode rusak atau terpotong.' }; }
-  const valid = fnv(SALT + json) === parts[2];
-  let p; try { p = JSON.parse(json); } catch (e) { return { err: 'Isi kode tidak terbaca.' }; }
-  return { valid, p };
-}
-document.getElementById('go').onclick = () => {
-  const r = check(document.getElementById('in').value), out = document.getElementById('out');
-  if (r.err) { out.innerHTML = `<p class="bad">${esc(r.err)}</p>`; return; }
-  const p = r.p, w = p.w || [];
-  out.innerHTML = `<p class="${r.valid ? 'ok' : 'bad'}">${r.valid ? 'Checksum cocok. Kode belum diubah.' : 'Checksum TIDAK cocok. Kode kemungkinan diubah.'}</p>
-  <table><tr><th>Peserta</th><td>${esc(p.n)} · ${esc(p.o)}</td></tr><tr><th>Mulai / kode dibuat</th><td>${esc(p.s)} / ${esc(p.g)}</td></tr>
-  <tr><th>Skor total</th><td><b>${p.t}</b> / 100</td></tr><tr><th>Hari tercatat tepat waktu</th><td>${p.dy} / 30 (streak ${p.st}, ${p.ot} catatan) · syarat final: <b class="${p.ok ? 'ok' : 'bad'}">${p.ok ? 'lolos' : 'belum'}</b></td></tr>
-  <tr><th>Per bagian</th><td>Konsistensi ${p.k}/30 · Fondasi ${w[0]}/15 · Bocor ${w[1]}/15 · Perisai ${w[2]}/15 · Tumbuh ${w[3]}/15 · Refleksi ${p.rf}/10</td></tr>
-  <tr><th>Rincian misi</th><td>${Object.entries(p.c || {}).map(([k, v]) => `${LB[k] || k}: ${v}`).join(' · ')}</td></tr>
-  <tr><th>Panjang refleksi</th><td>${(p.r || []).join(' dan ')} huruf</td></tr></table>`;
-};
-</script>
 </body>
 </html>
